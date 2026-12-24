@@ -2,9 +2,9 @@
 
 A native Kotlin home-screen launcher for **Android 12+ (API 31)**. The project follows Niagara's interface and workflows under the Better Launcher name, using original code and assets. The home screen displays real installed apps and can become Android's default HOME launcher.
 
-Stable release **0.3.0** adds complete English and Russian interface resources. It builds on 0.2.0's vertical favorites, populated A–Z/# alphabet with a wave gesture, search, app menus, notifications, folders, one home widget and a separate widget page to the left. All app-owned menus share a navy and pale blue style. Apps, folders and live widgets reorder in place through one drag handle. Widgets move by their content and resize through four edge handles on a 12 dp grid, with native CLOCK_TICK feedback for each applied size change. Widget selection offers search, provider previews and a result alphabet. Full Niagara/Niagara Pro parity has not been achieved; see [feature coverage](docs/features.md).
+Stable release **0.3.1** accounts for non-removable Android system and restricted apps in the app management menu. It builds on 0.3.0's complete English and Russian interface resources and 0.2.0's vertical favorites, populated A–Z/# alphabet with a wave gesture, search, app menus, notifications, folders, one home widget and a separate widget page to the left. All app-owned menus share a navy and pale blue style. Apps, folders and live widgets reorder in place through one drag handle. Widgets move by their content and resize through four edge handles on a 12 dp grid, with native CLOCK_TICK feedback for each applied size change. Widget selection offers search, provider previews and a result alphabet. Full Niagara/Niagara Pro parity has not been achieved; see [feature coverage](docs/features.md).
 
-[Repository](https://github.com/better-launcher/better-launcher) · [Stable release 0.3.0 and APK](https://github.com/better-launcher/better-launcher/releases/tag/v0.3.0) · [Previous stable release 0.2.0](https://github.com/better-launcher/better-launcher/releases/tag/v0.2.0). The repository is private; downloads require organization access.
+[Repository](https://github.com/lebedev-nikita/better-launcher) · [Stable release 0.3.1 and APK](https://github.com/lebedev-nikita/better-launcher/releases/tag/v0.3.1) · [Previous stable release 0.3.0](https://github.com/lebedev-nikita/better-launcher/releases/tag/v0.3.0). The repository is private; downloads require access.
 
 ## Project documentation
 
@@ -16,12 +16,13 @@ Stable release **0.3.0** adds complete English and Russian interface resources. 
 | [Home surface](docs/home-surface.md) | Home-screen layout and interactions |
 | [Feature coverage](docs/features.md) | Implemented functionality and remaining work |
 | [Languages](docs/localization.md) | English/Russian resources and regional formats |
-| [0.3.0 release notes](docs/releases/0.3.0.md) | This minor release and its verification |
+| [0.3.1 release notes](docs/releases/0.3.1.md) | This patch release and its verification |
 
 Historical release notes and verification reports:
 
 | Document | Scope |
 | --- | --- |
+| [Release 0.3.0](docs/releases/0.3.0.md) | Historical release details and verification |
 | [Release 0.2.0](docs/releases/0.2.0.md) | Historical release details and verification |
 | [Release 0.2.0-rc.60](docs/releases/0.2.0-rc.60.md) | Historical release details and verification |
 | [Release 0.2.0-rc.57](docs/releases/0.2.0-rc.57.md) | Historical release details and verification |
@@ -147,7 +148,7 @@ Replace `emulator-5580` with your device. Open Better Launcher settings → **De
 | Action | Result |
 | --- | --- |
 | Tap an app | Launch it |
-| Hold an app name | Manage favorites, rename, hide with undo, uninstall or open app info |
+| Hold an app name | Manage favorites, rename, hide with undo, uninstall (for removable apps) or open app info |
 | Favorite app menu → Reorder | Drag apps/folders using ≡, or use keyboard/accessibility actions |
 | Hold an app icon | Notifications, quick actions and attached apps |
 | Slide along the alphabet | Jump to an app-list section |
@@ -163,7 +164,7 @@ Replace `emulator-5580` with your device. Open Better Launcher settings → **De
 
 The launcher uses Android's system wallpaper. **Wallpaper** opens the system picker directly. **Wallpaper dimming** saves immediately, from 0–100% in 1% steps; the default is 20%. Increase it for readable text on bright wallpapers. Legacy built-in wallpaper preferences, including those in format-1 backups, no longer affect the background.
 
-The app-name menu has the real app icon, a tappable title and one flat command list: favorites, reorder for favorites, hide, uninstall and app info. Better Launcher settings appear below a divider. Tapping the title opens renaming in the same sheet with a right-aligned Save button and IME-safe space. The menu enters in 300 ms and exits in 180 ms, respects disabled system animations, scrolls in short/large-font windows, and closes with Back, HOME or an outside tap. Notifications, shortcuts and attached apps belong to the icon menu; **Add apps** changes its attached apps. There is no redundant owner-app Open action.
+The app-name menu has the real app icon, a tappable title and one flat command list: favorites, reorder for favorites, hide, uninstall for removable apps, and app info. Preinstalled system apps (including updated system apps) and apps blocked by user uninstall restrictions omit uninstall and keep App info, where Android exposes disabling and force-stopping. Better Launcher settings appear below a divider. Tapping the title opens renaming in the same sheet with a right-aligned Save button and IME-safe space. The menu enters in 300 ms and exits in 180 ms, respects disabled system animations, scrolls in short/large-font windows, and closes with Back, HOME or an outside tap. Notifications, shortcuts and attached apps belong to the icon menu; **Add apps** changes its attached apps. There is no redundant owner-app Open action.
 
 A nonempty search finds hidden apps by original name or alias. Holding a hidden result offers **Show again**, which saves immediately, preserves the query and does not add the app to favorites. Hidden apps stay out of the unfiltered list and alphabet. Hiding the last visible app in a section removes its letter immediately, including #; undo and Show again restore it.
 
@@ -233,7 +234,7 @@ Quick actions display publisher-provided LauncherApps icons, including conversat
 | Music | Active MediaSessions through notification access |
 | Calendar | READ_CALENDAR requested when events are opened; up to 12 events over seven days |
 | Widgets | Android binding permission and provider configuration |
-| Uninstall | REQUEST_DELETE_PACKAGES opens Android's confirmation |
+| Uninstall | REQUEST_DELETE_PACKAGES opens Android's confirmation for removable apps; non-removable system/restricted apps omit Uninstall and use App info |
 | Weather | INTERNET; manually selected city, no location access |
 
 Notification contents stay only in NotificationHub memory and are neither persisted nor sent over the network. Calendar events are read locally. Network traffic is for city/forecast requests to `geocoding-api.open-meteo.com` and `api.open-meteo.com`. Both connect/read timeouts are eight seconds; weather refreshes every 30 minutes or explicitly. No Open-Meteo API key is required.
@@ -299,7 +300,7 @@ adb -s emulator-5580 logcat -d -s AndroidRuntime:E
 
 The primary branch is main and primary remote is origin (`https://github.com/better-launcher/better-launcher.git`). The optional personal remote points to the starter repository and is not the publication target. Check branch, remotes and staged contents before commits/pushes.
 
-VersionName and increasing versionCode are defined in app/build.gradle.kts. Release 0.3.0 uses tag v0.3.0 and assets `better-launcher-0.3.0-release.apk`/`SHA256SUMS.txt`. Release builds enable R8/resource shrinking and must not be debuggable; debug APKs are only for verification.
+VersionName and increasing versionCode are defined in app/build.gradle.kts. Release 0.3.1 uses tag v0.3.1 and assets `better-launcher-0.3.1-release.apk`/`SHA256SUMS.txt`. Release builds enable R8/resource shrinking and must not be debuggable; debug APKs are only for verification.
 
 Set BETTER_LAUNCHER_SIGNING_PROPERTIES to an absolute private Java properties file outside Git, containing storeFile, storePassword, keyAlias and keyPassword. StoreFile is an absolute keystore path. Keep both files owner-only and never print passwords. Without signing data, release signing validation fails. Updates retain the earlier Android Debug certificate for compatibility; this is a signed optimized release APK, but a separate production certificate/store distribution is not configured.
 

@@ -10,7 +10,14 @@ import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
 
-data class AppEntry(val id: String, val component: ComponentName, val user: UserHandle, val originalLabel: String, val icon: Drawable) {
+data class AppEntry(
+    val id: String,
+    val component: ComponentName,
+    val user: UserHandle,
+    val originalLabel: String,
+    val icon: Drawable,
+    val canUninstall: Boolean = true
+) {
     val packageName: String get() = component.packageName
 }
 
@@ -31,10 +38,23 @@ class AppCatalog(private val context: Context, private val store: LauncherStore)
     }
     fun load() {
         AppListRules.prepareSections()
+        val personalUser = Process.myUserHandle()
+        val personalUninstallRestricted = runCatching {
+            users.hasUserRestriction(UserManager.DISALLOW_UNINSTALL_APPS) ||
+                users.hasUserRestriction(UserManager.DISALLOW_APPS_CONTROL)
+        }.getOrDefault(false)
         val loaded = users.userProfiles.flatMap { user ->
+            val uninstallRestricted = user == personalUser && personalUninstallRestricted
             runCatching { launcherApps.getActivityList(null, user).mapNotNull { info ->
                 if (info.componentName.packageName == context.packageName) null
-                else AppEntry("${users.getSerialNumberForUser(user)}:${info.componentName.flattenToString()}", info.componentName, user, info.label.toString(), info.getBadgedIcon(context.resources.displayMetrics.densityDpi))
+                else AppEntry(
+                    "${users.getSerialNumberForUser(user)}:${info.componentName.flattenToString()}",
+                    info.componentName,
+                    user,
+                    info.label.toString(),
+                    info.getBadgedIcon(context.resources.displayMetrics.densityDpi),
+                    canUninstall = AppListRules.canUninstallApp(info.applicationInfo.flags, uninstallRestricted)
+                )
             } }.getOrDefault(emptyList())
         }.distinctBy { it.id }
         val next = prepare(loaded, searchSettings())

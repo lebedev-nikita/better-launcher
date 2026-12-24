@@ -1,6 +1,7 @@
 package app.better.launcher
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.ComponentName
 import android.content.Intent
 import android.app.Dialog
 import android.os.Bundle
@@ -111,9 +112,16 @@ class AppMenuTest {
                     if (view.isClickable && view.contentDescription != null) add(view.contentDescription.toString())
                     if (view is ViewGroup) for (index in 0 until view.childCount) addAll(commands(view.getChildAt(index)))
                 }
-                assertEquals(listOf("Rename $initialLabel", "Remove from favorites", "Reorder",
-                    "Hide app", "Uninstall app", "App info", "Better Launcher settings"),
-                    commands((menu as Dialog).window!!.decorView))
+                val expected = buildList {
+                    add("Rename $initialLabel")
+                    add("Remove from favorites")
+                    add("Reorder")
+                    add("Hide app")
+                    if (entry.canUninstall) add("Uninstall app")
+                    add("App info")
+                    add("Better Launcher settings")
+                }
+                assertEquals(expected, commands((menu as Dialog).window!!.decorView))
             }
             node { it.contentDescription == "Rename $initialLabel" }.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             setName("Renamed app")
@@ -226,6 +234,73 @@ class AppMenuTest {
             instrumentation.runOnMainSync {
                 store.hidden = oldHidden
                 oldFavorites?.let { store.favorites = it }
+                (MainActivity::class.java.getDeclaredField("currentDialog").apply { isAccessible = true }.get(activity) as? Dialog)?.dismiss()
+                activity.finish()
+            }
+        }
+    }
+
+    @Test fun systemAppsOmitUninstallWhileRemovableAppsOfferIt() {
+        val testContext = instrumentation.context
+        val removableComponent = ComponentName(testContext, RemovableTestAppActivity::class.java)
+        val activity = instrumentation.startActivitySync(Intent(instrumentation.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
+        fun commands(view: View): List<String> = buildList {
+            if (!view.isShown) return@buildList
+            if (view.isClickable && view.contentDescription != null) add(view.contentDescription.toString())
+            if (view is ViewGroup) for (index in 0 until view.childCount) addAll(commands(view.getChildAt(index)))
+        }
+        try {
+            var systemApp: AppEntry? = null
+            var removableApp: AppEntry? = null
+            await(30000) {
+                instrumentation.runOnMainSync {
+                    if (activity.hasWindowFocus()) {
+                        systemApp = activity.store.favorites.firstNotNullOfOrNull(activity.catalog::find)?.takeIf { !it.canUninstall }
+                            ?: activity.catalog.apps.firstOrNull { !it.canUninstall }
+                        removableApp = activity.catalog.apps.firstOrNull { it.component == removableComponent }
+                    }
+                }
+                systemApp != null && removableApp != null
+            }
+            val nonRemovable = systemApp!!
+            val removable = removableApp!!
+            assertFalse("Preinstalled system app must not be marked uninstallable", nonRemovable.canUninstall)
+            assertTrue("User-installed app must be marked uninstallable", removable.canUninstall)
+
+            val nonRemovableLabel = activity.catalog.label(nonRemovable)
+            if (nonRemovable.id !in activity.store.favorites) {
+                node { it.contentDescription == "Home screen" }.performAction(R.id.home_search)
+                setName(nonRemovableLabel)
+            }
+            openMenu(nonRemovableLabel)
+            val systemMenu = currentDialog(activity) as Dialog
+            instrumentation.runOnMainSync {
+                val actions = commands(systemMenu.window!!.decorView)
+                assertFalse("Non-removable app menu must omit Uninstall app: $actions", "Uninstall app" in actions)
+                assertTrue("Non-removable app menu must keep App info: $actions", "App info" in actions)
+            }
+            instrumentation.runOnMainSync { systemMenu.dismiss() }
+            if (nonRemovable.id !in activity.store.favorites) {
+                instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            }
+            node { it.contentDescription == "Home screen" }
+
+            node { it.contentDescription == "Home screen" }.performAction(R.id.home_search)
+            setName(removable.originalLabel)
+            openMenu(removable.originalLabel)
+            val removableMenu = currentDialog(activity) as Dialog
+            instrumentation.runOnMainSync {
+                val actions = commands(removableMenu.window!!.decorView)
+                assertEquals(
+                    listOf("Rename ${removable.originalLabel}", "Add to favorites", "Hide app",
+                        "Uninstall app", "App info", "Better Launcher settings"),
+                    actions
+                )
+            }
+            instrumentation.runOnMainSync { removableMenu.dismiss() }
+        } finally {
+            instrumentation.runOnMainSync {
                 (MainActivity::class.java.getDeclaredField("currentDialog").apply { isAccessible = true }.get(activity) as? Dialog)?.dismiss()
                 activity.finish()
             }

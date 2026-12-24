@@ -1,5 +1,6 @@
 package app.better.launcher
 
+import android.content.pm.ApplicationInfo
 import android.icu.text.Transliterator
 import java.text.Normalizer
 import java.util.Locale
@@ -57,4 +58,10 @@ object AppListRules {
         result.add(destination, id)
         return result
     }
+
+    // System apps (including updated system apps) cannot be uninstalled on Android;
+    // they can only be disabled or stopped in Android's App info screen.
+    fun canUninstallApp(applicationFlags: Int, uninstallRestricted: Boolean = false): Boolean =
+        !uninstallRestricted &&
+            (applicationFlags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) == 0
 }

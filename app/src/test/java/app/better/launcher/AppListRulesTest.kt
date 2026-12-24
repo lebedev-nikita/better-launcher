@@ -1,5 +1,6 @@
 package app.better.launcher
 
+import android.content.pm.ApplicationInfo
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -44,5 +45,14 @@ class AppListRulesTest {
             assertTrue("# must follow $letter as it does on the rail",
                 AppListRules.sectionOrder("#") > AppListRules.sectionOrder(letter.toString()))
         }
+    }
+    @Test fun `non-removable system and restricted apps cannot be uninstalled`() {
+        assertTrue(AppListRules.canUninstallApp(0))
+        assertTrue(AppListRules.canUninstallApp(ApplicationInfo.FLAG_HAS_CODE))
+        assertFalse(AppListRules.canUninstallApp(ApplicationInfo.FLAG_SYSTEM))
+        assertFalse(AppListRules.canUninstallApp(ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP))
+        assertFalse(AppListRules.canUninstallApp(ApplicationInfo.FLAG_UPDATED_SYSTEM_APP))
+        assertFalse(AppListRules.canUninstallApp(0, uninstallRestricted = true))
+        assertFalse(AppListRules.canUninstallApp(ApplicationInfo.FLAG_SYSTEM, uninstallRestricted = true))
     }
 }

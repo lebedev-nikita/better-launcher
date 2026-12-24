@@ -168,9 +168,11 @@ wait_for("App info")
 tree = hierarchy()
 assert not any(n.get("content-desc") in ("Rename", "Additional", "Notifications and quick actions", "Apps in the pop-up menu") for n in tree.iter("node"))
 # All actions belong to one list; short windows / larger fonts can require scrolling.
-for label in ("Hide app", "Uninstall app", "App info", "Better Launcher settings"):
+# Phone is a preinstalled system app, so Uninstall app must be omitted while App info remains.
+for label in ("Hide app", "App info", "Better Launcher settings"):
     for attempt in range(6):
         tree = hierarchy()
+        assert not any(n.get("content-desc") == "Uninstall app" for n in tree.iter("node"))
         if any(n.get("content-desc") == label for n in tree.iter("node")):
             break
         scroll = next(n for n in tree.iter("node") if n.get("class") == "android.widget.ScrollView")

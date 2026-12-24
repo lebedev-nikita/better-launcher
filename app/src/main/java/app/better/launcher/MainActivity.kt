@@ -760,8 +760,10 @@ class MainActivity : AppCompatActivity() {
             store.hidden = store.hidden + app.id; store.favorites = store.favorites - app.id; showHome()
             message(getString(R.string.app_hidden), getString(R.string.undo)) { store.hidden = store.hidden - app.id; if (favorite) store.favorites = store.favorites + app.id; showHome() }
         }
-        menuAction(commands, Glyph.DELETE, getString(R.string.uninstall_app)) {
-            if (app.user == Process.myUserHandle()) safeStart(Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}"))) else message(getString(R.string.uninstall_work_app))
+        if (app.canUninstall) {
+            menuAction(commands, Glyph.DELETE, getString(R.string.uninstall_app)) {
+                if (app.user == Process.myUserHandle()) safeStart(Intent(Intent.ACTION_DELETE, Uri.parse("package:${app.packageName}"))) else message(getString(R.string.uninstall_work_app))
+            }
         }
         menuAction(commands, Glyph.INFO, getString(R.string.app_info)) {
             runCatching { catalog.launcherApps.startAppDetailsActivity(app.component, app.user, null, null) }.onFailure { message(getString(R.string.app_settings_error)) }
